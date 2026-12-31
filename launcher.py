@@ -1,3 +1,4 @@
+from bridge import BRIDGE, relay
 import updates, os, concurrent.futures
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,7 +12,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_POST(self):
+        return relay(self, host)
+
+    do_HEAD = do_PUT = do_DELETE = do_PATCH = do_POST
+
     def do_GET(self):
+        if self.path.startswith("/__engine/"):
+            return relay(self, host)
         if self.headers.get("Host") != host or not self.path.startswith("/"):
             return self.send_error(403)
         if self.path.split("?")[0] == "/service-worker.js":
@@ -33,6 +41,10 @@ class Handler(BaseHTTPRequestHandler):
             ) as r:
                 data = r.read()
                 mime = r.headers["Content-Type"]
+            if self.path.split("?")[0].endswith(
+                ("/scripts/worker.js", "/scripts/main.js")
+            ):
+                data = BRIDGE + data
             if self.path.split("?")[0] == "/":
                 data = data.replace(
                     b"</body>",
